@@ -471,10 +471,8 @@ DefineDoomActor(name, object, states)
 To spawn objects usually taking up player spawn doomednums, use the `mthingReplacements` table:
 
 ```lua
-doom.mthingReplacements[MT_OLDIMPTYPE] = MT_IMP
+doom.mthingReplacements[7] = MT_DOOM_IMP
 ```
-
-This ensures old WAD references map to your new definitions.
 
 ## Complete Example: Health Pack
 
