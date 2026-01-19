@@ -109,8 +109,8 @@ Weapon accuracy/spread in horizontal and vertical directions.
 
 ```lua
 spread = {
-    horiz = ANGLE_1 * 5.5,  -- Horizontal spread
-    vert = ANGLE_1 * 3.5,   -- Vertical spread
+    horiz = FRACUNIT*59/10,  -- Horizontal spread
+    vert = FRACUNIT*456/10,   -- Vertical spread
 },
 ```
 
@@ -138,22 +138,25 @@ Each state is a table of `doomstate_t` entries:
 ```lua
 states = {
     idle = {
-        {frame = 0, tics = 1, action = nil, var1 = 0, var2 = 0},
-        {frame = 1, tics = 4, action = nil, var1 = 0, var2 = 0},
+        {frame = 0, tics = 1, action = A_WeaponReady, var1 = 0, var2 = 0},
+        {frame = 1, tics = 4, action = A_WeaponReady, var1 = 0, var2 = 0},
     },
     attack = {
-        {frame = 0, tics = 4, action = A_WeaponReady, var1 = 0, var2 = 0},
-        {frame = 1, tics = 6, action = A_Fire, var1 = 0, var2 = 0},
-        {frame = 2, tics = 4, action = A_WeaponReady, var1 = 0, var2 = 0},
+        {frame = 0, tics = 4, action = nil, var1 = 0, var2 = 0},
+        {frame = 1, tics = 6, action = A_DoomFire, var1 = 0, var2 = 0},
+        {frame = 2, tics = 4, action = nil, var1 = 0, var2 = 0},
     },
     lower = {
-        {frame = 0, tics = 6, action = nil, var1 = 0, var2 = 0},
+        {frame = 0, tics = 6, action = A_DoomLower, var1 = 0, var2 = 0},
     },
     raise = {
-        {frame = 0, tics = 6, action = nil, var1 = 0, var2 = 0},
+        {frame = 0, tics = 6, action = A_DoomRaise, var1 = 0, var2 = 0},
     },
     flash = {
-        {frame = 0, tics = 5, action = nil, var1 = 0, var2 = 0},
+        {frame = 0, tics = 4, action = nil, var1 = 0, var2 = 0},
+        {frame = 0, tics = 3, action = A_DoomLight2, var1 = 0, var2 = 0},
+        {frame = 0, tics = 3, action = A_DoomLight1, var1 = 0, var2 = 0},
+        {sprite = SPR_NULL, frame = 0, tics = 4, action = A_DoomLight0, var1 = 0, var2 = 0},
     },
 }
 ```
@@ -168,12 +171,11 @@ How many tics this frame displays before moving to the next state frame.
 
 #### `action: function`
 Action function to execute while in this frame. Common actions:
-- `A_WeaponReady` - Weapon ready (can fire/switch)
-- `A_Lower` - Lower the weapon
-- `A_Raise` - Raise the weapon
-- `A_Fire` - Fire the weapon
-- `A_ReFire` - Continue firing if button held
-- `A_DoomFire` - Special DOOM fire action
+- `A_DoomWeaponReady` - Weapon ready (can fire/switch)
+- `A_DoomLower` - Lower the weapon
+- `A_DoomRaise` - Raise the weapon
+- `A_DoomFire` - Fire the weapon
+- `A_DoomReFire` - Continue firing if button held
 
 #### `var1: any` and `var2: any`
 Variables passed to the action function. Usage depends on the action.
@@ -188,153 +190,142 @@ Variables passed to the action function. Usage depends on the action.
 
 ### Firing Actions
 
-- `A_Fire(weapon)` - Fire the weapon
-- `A_ReFire(weapon)` - Continue firing (used for automatic weapons)
-- `A_DoomFire(weapon)` - Special DOOM firing logic
+- `A_DoomFire(weapon)` - Fire the weapon
+- `A_ReFire(weapon)` - Continue firing
+
+State definitions will be automatically populated with the appropriate actions, if they are missing.
 
 ## Complete Weapon Example: Pistol
 
 ```lua
-doom.addWeapon({
-    sprite = SPR_PIST,
-    weaponslot = 1,
-    order = 1,
-    
-    damage = {10, 15, 4},
-    pellets = 1,
-    shootmobj = nil,  -- Hitscan
-    raycaster = true,
-    
-    shotcost = 1,
-    ammotype = "clip",
-    
-    spread = {
-        horiz = ANGLE_1 * 5.5,
-        vert = ANGLE_1 * 3.5,
-    },
-    
-    noinitfirespread = false,
-    
-    states = {
-        idle = {
-            {frame = 0, tics = 1, action = A_WeaponReady, var1 = 0, var2 = 0},
-            {frame = 1, tics = 1, action = A_WeaponReady, var1 = 0, var2 = 0},
-        },
-        
-        attack = {
-            {frame = 0, tics = 4, action = A_Fire, var1 = 0, var2 = 0},
-            {frame = 1, tics = 6, action = A_ReFire, var1 = 0, var2 = 0},
-        },
-        
-        lower = {
-            {frame = 0, tics = 6, action = A_Lower, var1 = 0, var2 = 0},
-        },
-        
-        raise = {
-            {frame = 0, tics = 6, action = A_Raise, var1 = 0, var2 = 0},
-        },
-        
-        flash = {
-            {frame = 0, tics = 5, action = nil, var1 = 0, var2 = 0},
-        },
-    },
+doom.addWeapon("pistol", {
+	sprite = SPR_PISG,
+	flashsprite = SPR_PISF,
+	weaponslot = 2,
+	order = 1,
+	priority = 1900,
+	damage = {5, 15},
+	noinitfirespread = true,
+	wimpyweapon = true,
+	pellets = 1,
+	firesound = sfx_pistol,
+	spread = {
+		horiz = FRACUNIT*59/10,
+		vert = 0,
+	},
+	states = {
+		idle = {
+			{frame = A, tics = 1, action = A_DoomWeaponReady},
+		},
+		lower = {
+			{frame = A, tics = 1, action = A_DoomLower}
+		},
+		raise = {
+			{frame = A, tics = 1, action = A_DoomRaise}
+		},
+		attack = {
+			{frame = A, tics = 4},
+			{frame = B, tics = 6, action = A_DoomFire},
+			{frame = C, tics = 4},
+			{frame = B, tics = 5, action = A_DoomReFire},
+		},
+		flash = {
+			{frame = A|FF_FULLBRIGHT, tics = 6, action = A_DoomLight1},
+			{frame = A, sprite = SPR_NULL, tics = 1, action = A_DoomLight0},
+		}
+	},
+	ammotype = "bullets",
 })
 ```
 
 ## Complete Weapon Example: Shotgun
 
 ```lua
-doom.addWeapon({
-    sprite = SPR_SHOT,
-    weaponslot = 3,
-    order = 0,
-    
-    damage = {5, 15, 3},      -- Each pellet does 5-15 damage
-    pellets = 8,              -- 8 pellets per shot
-    shootmobj = nil,
-    raycaster = true,         -- Hitscan raycast
-    
-    shotcost = 1,
-    ammotype = "shells",
-    
-    spread = {
-        horiz = ANGLE_1 * 11,   -- Wide horizontal spread
-        vert = ANGLE_1 * 7,     -- Wide vertical spread
-    },
-    
-    noinitfirespread = false,
-    
-    states = {
-        idle = {
-            {frame = 0, tics = 1, action = A_WeaponReady, var1 = 0, var2 = 0},
-        },
-        
-        attack = {
-            {frame = 0, tics = 3, action = A_Fire, var1 = 0, var2 = 0},
-            {frame = 1, tics = 8, action = A_WeaponReady, var1 = 0, var2 = 0},
-            {frame = 2, tics = 12, action = A_ReFire, var1 = 0, var2 = 0},
-        },
-        
-        lower = {
-            {frame = 0, tics = 6, action = A_Lower, var1 = 0, var2 = 0},
-        },
-        
-        raise = {
-            {frame = 0, tics = 6, action = A_Raise, var1 = 0, var2 = 0},
-        },
-        
-        flash = {
-            {frame = 0, tics = 4, action = nil, var1 = 0, var2 = 0},
-        },
-    },
+doom.addWeapon("shotgun", {
+	sprite = SPR_SHTG,
+	flashsprite = SPR_SHTF,
+	weaponslot = 3,
+	order = 2,
+	priority = 1300,
+	damage = {5, 15},
+	pellets = 7,
+	firesound = sfx_shotgn,
+	spread = {
+		horiz = FRACUNIT*59/10,
+		vert = 0,
+	},
+	raycaster = true,
+	states = {
+		idle = {
+			{frame = A, tics = 1, action = A_DoomWeaponReady},
+		},
+		lower = {
+			{frame = A, tics = 1, action = A_DoomLower}
+		},
+		raise = {
+			{frame = A, tics = 1, action = A_DoomRaise}
+		},
+		attack = {
+			{frame = A, tics = 3},
+			{frame = A, tics = 7, action = A_DoomFire},
+			{frame = B, tics = 5},
+			{frame = C, tics = 5},
+			{frame = D, tics = 4},
+			{frame = C, tics = 5},
+			{frame = B, tics = 5},
+			{frame = A, tics = 3},
+			{frame = A, tics = 7, action = A_DoomReFire},
+		},
+		flash = {
+			{frame = A|FF_FULLBRIGHT, tics = 4, action = A_DoomLight1},
+			{frame = B|FF_FULLBRIGHT, tics = 3, action = A_DoomLight2},
+			{frame = A, sprite = SPR_NULL, tics = 1, action = A_DoomLight0},
+		}
+	},
+	ammotype = "shells",
 })
 ```
 
 ## Complete Weapon Example: Rocket Launcher
 
 ```lua
-doom.addWeapon({
-    sprite = SPR_RKTL,
-    weaponslot = 5,
-    order = 0,
-    
-    damage = {20, 30, 1},      -- Rockets do high damage
-    pellets = 1,               -- Single rocket per shot
-    shootmobj = MT_ROCKET,     -- Fires rocket object
-    raycaster = false,         -- Projectile, not hitscan
-    
-    shotcost = 1,
-    ammotype = "rocket",
-    
-    spread = {
-        horiz = 0,    -- Rockets go straight
-        vert = 0,
-    },
-    
-    noinitfirespread = false,
-    
-    states = {
-        idle = {
-            {frame = 0, tics = 1, action = A_WeaponReady, var1 = 0, var2 = 0},
-        },
-        
-        attack = {
-            {frame = 0, tics = 8, action = A_Fire, var1 = 0, var2 = 0},
-            {frame = 1, tics = 12, action = A_ReFire, var1 = 0, var2 = 0},
-        },
-        
-        lower = {
-            {frame = 0, tics = 8, action = A_Lower, var1 = 0, var2 = 0},
-        },
-        
-        raise = {
-            {frame = 0, tics = 8, action = A_Raise, var1 = 0, var2 = 0},
-        },
-        
-        flash = {
-            {frame = 0, tics = 7, action = nil, var1 = 0, var2 = 0},
-        },
-    },
+doom.addWeapon("rocketlauncher", {
+	sprite = SPR_MISG,
+	flashsprite = SPR_MISF,
+	weaponslot = 5,
+	order = 1,
+	priority = 2500,
+	damage = {20, 160},
+	noinitfirespread = true,
+	noautoswitchfire = true, -- autoswitch prevents fire
+	pellets = 1,
+	firesound = sfx_rlaunc,
+	shootmobj = MT_DOOM_ROCKETPROJ,
+	states = {
+		idle = {
+			{frame = A, tics = 1, action = A_DoomWeaponReady},
+		},
+		lower = {
+			{frame = A, tics = 1, action = A_DoomLower}
+		},
+		raise = {
+			{frame = A, tics = 1, action = A_DoomRaise}
+		},
+		attack = {
+			{frame = B, tics = 8, action = A_DoomGunFlash},
+			{frame = B, tics = 12, action = A_DoomFire, var2 = {noFlash = true}},
+			{frame = B, tics = 0, action = A_DoomReFire},
+		},
+		flash = {
+			{frame = A, tics = 3, action = A_DoomLight1},
+			{frame = B, tics = 4},
+			{frame = C, tics = 4, action = A_DoomLight2},
+			{frame = D, tics = 4, action = A_DoomLight2},
+			{frame = A, sprite = SPR_NULL, tics = 1, action = A_DoomLight0},
+		}
+	},
+	raycaster = true,
+	ammotype = "rockets",
 })
 ```
 
@@ -342,18 +333,15 @@ doom.addWeapon({
 
 ### Weapon Won't Fire
 - Check that `ammotype` is set correctly
-- Verify the ammo type is registered in `doom.ammos`
-- Ensure `shotcost` is appropriate for the ammo type
+- Verify the `fire` state has a call to `A_DoomFire`
 
 ### Weapon Animation Looks Wrong
 - Verify `frame` numbers match available sprites
 - Check `tics` values aren't too fast or too slow
-- Ensure all required states (idle, attack, lower, raise, flash) are defined
 
 ### Spread Is Off
-- For hitscan: spread is in angle units (ANGLE_1 * n)
+- For hitscan: spread is in fracunits (FRACUNIT * n)
 - For projectiles: spread affects launch angle
-- Use larger values for more spread
 
 ## See Also
 
